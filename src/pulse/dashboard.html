@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Pulse</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#0b1020;--card:#131a2e;--t:#e6e9f2;--m:#8b93a7;--a:#6d8cff}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--t)}
+.wrap{max-width:1100px;margin:auto;padding:24px}h1{font-size:20px;margin:0 0 16px}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.card{background:var(--card);border-radius:12px;padding:16px}.k{font-size:12px;color:var(--m)}.v{font-size:24px;font-weight:700;margin-top:4px}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:6px;text-align:center}
+th{color:var(--m);font-weight:500}td:first-child,th:first-child{text-align:left}
+</style></head><body><div class="wrap"><h1>Pulse · product analytics</h1>
+<div class="kpis" id="kpis"></div>
+<div class="grid"><div class="card"><canvas id="daily" height="120"></canvas></div><div class="card"><canvas id="funnel" height="240"></canvas></div></div>
+<div class="card" style="margin-top:12px"><div class="k">Weekly retention by cohort</div><table id="ret"></table></div></div>
+<script>
+const key=new URLSearchParams(location.search).get('key')||'';const H={headers:{'x-read-key':key}};
+const get=p=>fetch(p,H).then(r=>r.json());const pct=x=>(100*x).toFixed(0)+'%';
+(async()=>{const o=await get('/v1/overview');const k=document.getElementById('kpis');
+ for(const[l,v]of[['DAU',o.dau],['WAU',o.wau],['MAU',o.mau],['Stickiness',pct(o.stickiness)],['Revenue (30d)','$'+(o.revenue_cents/100).toLocaleString()]]){
+  const c=document.createElement('div');c.className='card';const a=document.createElement('div');a.className='k';a.textContent=l;const b=document.createElement('div');b.className='v';b.textContent=v;c.append(a,b);k.append(c)}
+ Chart.defaults.color='#8b93a7';
+ new Chart(document.getElementById('daily'),{type:'line',data:{labels:o.daily.map(d=>d.day.slice(5)),datasets:[{label:'Active users',data:o.daily.map(d=>d.users),borderColor:'#6d8cff',tension:.3}]},options:{plugins:{legend:{display:false}}}});
+ const f=await get('/v1/funnel?steps=signup&steps=activate&steps=purchase');
+ new Chart(document.getElementById('funnel'),{type:'bar',data:{labels:f.map(s=>s.step),datasets:[{data:f.map(s=>s.users),backgroundColor:'#6d8cff'}]},options:{indexAxis:'y',plugins:{legend:{display:false},title:{display:true,text:'Funnel · '+pct(f.at(-1).conversion)+' overall'}}}});
+ const r=await get('/v1/retention?weeks=6'),t=document.getElementById('ret');const hr=document.createElement('tr');
+ for(const h of['Cohort','Users','W0','W1','W2','W3','W4','W5']){const th=document.createElement('th');th.textContent=h;hr.append(th)}t.append(hr);
+ for(const c of r){const tr=document.createElement('tr');for(const v of[c.cohort,c.size,...c.weeks.map(pct)]){const td=document.createElement('td');td.textContent=v;
+  if(typeof v==='string'&&v.endsWith('%')){const x=parseFloat(v)/100;td.style.background=`rgba(109,140,255,${x*.9})`}tr.append(td)}t.append(tr)}})();
+</script></body></html>
